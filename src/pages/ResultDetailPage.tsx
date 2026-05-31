@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { taskApi } from '@/lib/api'
 import { bentoCardClassName, bentoInnerCardClassName, bentoShellClassName, getToneClass } from '@/lib/bento-ui'
 import type { TaskItem, TaskRun } from '@/types/task'
+import { resolveExecutionPromptForDisplay } from '@/utils/prompt-template'
 import { formatDateTime, getRunRoundLabel, getRunStageLabel, getRunStatusPresentation, getTaskStatusPresentation, getVerdictPresentation } from '@/utils/task'
 
 interface ResultState {
@@ -218,7 +219,7 @@ export default function ResultDetailPage() {
             <article className={`p-4 ${bentoInnerCardClassName}`}>
               <div className="mb-3 text-sm font-medium text-white">本轮 PE</div>
               <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap text-xs leading-6 text-slate-200">
-                {contextExecutionRun?.prompt?.trim() || '该轮没有可展示的 PE 模板。'}
+                {contextExecutionRun ? resolveExecutionPromptForDisplay(payload.task, contextExecutionRun.prompt) : '该轮没有可展示的 PE 模板。'}
               </pre>
             </article>
             <article className={`p-4 ${bentoInnerCardClassName}`}>

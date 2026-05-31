@@ -143,6 +143,7 @@ test('execute run starts in background and exposes current PE immediately', asyn
     assert.equal(executionResult.task?.status, 'running')
     assert.match(executionResult.run.output, /正在基于这版 PE 生成首次产物/)
     assert.match(executionResult.run.prompt || '', /点击执行后应先看到本轮 PE/)
+    assert.doesNotMatch(executionResult.run.prompt || '', /内部执行要求|最终执行 PE 正文/)
 
     let detail = await getTaskDetail(created.id)
 
@@ -161,6 +162,7 @@ test('execute run starts in background and exposes current PE immediately', asyn
     assert.equal(detail.runs[0]?.status, 'completed')
     assert.equal(detail.runs[0]?.output, '这是后台执行完成后的最新产物')
     assert.equal(detail.task.latestExecutionRunId, detail.runs[0]?.id)
+    assert.doesNotMatch(detail.runs[0]?.prompt || '', /内部执行要求|最终执行 PE 正文/)
   } finally {
     globalThis.fetch = originalFetch
 

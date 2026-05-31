@@ -1,10 +1,10 @@
-﻿﻿﻿﻿﻿﻿﻿﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Bot, CheckCircle2, Eye, LoaderCircle, PauseCircle, Play, ShieldAlert } from 'lucide-react'
 import { taskApi } from '@/lib/api'
 import { bentoCardClassName, bentoInnerCardClassName, bentoShellClassName, getToneClass } from '@/lib/bento-ui'
 import type { TaskDetail, TaskRun } from '@/types/task'
-import { buildExecutionTemplatePreview } from '@/utils/prompt-template'
+import { resolveExecutionPromptForDisplay } from '@/utils/prompt-template'
 import { formatDateTime, getNextExecutionStage, getRunRoundLabel, getRunStageLabel, getRunStatusPresentation, getTaskStatusPresentation, getVerdictPresentation } from '@/utils/task'
 
 type RunActionType = 'execute' | 'modelVerify' | 'pass'
@@ -157,13 +157,24 @@ export default function TaskWorkspacePage() {
   }, [liveSession?.state, detail?.task.status, loadDetail])
 
   const latestExecutionRun = useMemo(() => detail?.runs.find((run) => run.stage != 'verify') ?? null, [detail])
-  const latestVerifyRun = useMemo(() => {
+  const latestVerifyRunForCurrentExecution = useMemo(() => {
     if (!detail || !latestExecutionRun) {
       return null
     }
 
     return detail.runs.find((run) => run.stage == 'verify' && run.sourceRunId == latestExecutionRun.id) ?? null
   }, [detail, latestExecutionRun])
+  const latestVerifyRun = useMemo(() => {
+    if (!detail) {
+      return null
+    }
+
+    if (detail.task.latestVerifyRunId) {
+      return detail.runs.find((run) => run.id == detail.task.latestVerifyRunId) ?? detail.runs.find((run) => run.stage == 'verify') ?? null
+    }
+
+    return detail.runs.find((run) => run.stage == 'verify') ?? null
+  }, [detail])
   const verificationTimeline = useMemo(() => detail?.runs.filter((run) => run.stage == 'verify') ?? [], [detail])
   const latestExecutionSourceVerifyRun = useMemo(() => {
     if (!detail || !latestExecutionRun?.sourceRunId) {
@@ -320,36 +331,40 @@ export default function TaskWorkspacePage() {
   const statusMeta = getTaskStatusPresentation(task.status)
   const displayStatusMeta = liveSession?.state == 'running' ? getTaskStatusPresentation('running') : statusMeta
   const latestPrompt = latestExecutionRun?.prompt?.trim()
-  const currentPE = latestPrompt || buildExecutionTemplatePreview(task)
+  const currentPE = resolveExecutionPromptForDisplay(task, latestPrompt)
   const currentOutput = latestExecutionRun?.output?.trim() || '等待最新产物上屏。'
-  const latestIssues = latestVerifyRun?.issues ?? []
+  const displayedVerifyRun = latestVerifyRunForCurrentExecution ?? latestVerifyRun
+  const latestIssues = displayedVerifyRun?.issues ?? []
   const latestExecutionRunStatus = latestExecutionRun?.status
     ? getRunStatusPresentation(latestExecutionRun.status)
     : null
   const backendExecutionRunning = latestExecutionRun?.status == 'pending' && !activeRunAction
-  const verificationContent = latestVerifyRun?.output?.trim()
-    ? getVerificationDisplayContent(latestVerifyRun.output.trim(), latestIssues)
+  const showingPreviousVerifyResult = Boolean(displayedVerifyRun && !latestVerifyRunForCurrentExecution && latestVerifyRun)
+  const verificationContent = displayedVerifyRun?.output?.trim()
+    ? getVerificationDisplayContent(displayedVerifyRun.output.trim(), latestIssues)
     : liveSession?.action == 'modelVerify' && liveSession.state == 'running'
       ? '模型校验执行中，最新质检分析返回后会自动上屏。'
       : latestExecutionRun?.status == 'pending'
-        ? '当前最新产物仍在生成，产物返回后才会启动对应质检。'
+        ? latestVerifyRun?.output?.trim()
+          ? '当前最新产物仍在生成，顶部先展示最近一次质检结果。'
+          : '当前最新产物仍在生成，产物返回后才会启动对应质检。'
         : '当前最新产物尚未启动质检。'
-  const verificationMeta = latestVerifyRun ? getVerdictPresentation(latestVerifyRun.verdict) : null
-  const canManualApprove = latestVerifyRun?.verdict == 'pass' && task.status != 'completed'
+  const verificationMeta = displayedVerifyRun ? getVerdictPresentation(displayedVerifyRun.verdict) : null
+  const canManualApprove = latestVerifyRunForCurrentExecution?.verdict == 'pass' && task.status != 'completed'
   const canStopActiveFlow = task.status == 'running' || task.status == 'iterating'
-  const backendVerificationRunning = latestVerifyRun?.status == 'pending' && !activeRunAction
+  const backendVerificationRunning = latestVerifyRunForCurrentExecution?.status == 'pending' && !activeRunAction
   const backendAutoIterating =
     task.status == 'iterating'
-    && latestVerifyRun?.verdict == 'fail'
+    && latestVerifyRunForCurrentExecution?.verdict == 'fail'
     && !activeRunAction
-  const latestVerifyFailed = latestVerifyRun?.verdict == 'fail'
+  const latestVerifyFailed = latestVerifyRunForCurrentExecution?.verdict == 'fail'
   const waitingForVerifyToFinish =
-    latestVerifyRun?.status == 'pending'
+    latestVerifyRunForCurrentExecution?.status == 'pending'
     && latestExecutionRun?.stage != 'iteration'
   const statusTimestamp = lastSyncedAt || task.updatedAt
   const outputPending = latestExecutionRun?.status == 'pending'
   const executionRoundLabel = latestExecutionRun ? getRunRoundLabel(latestExecutionRun) : ''
-  const verifyRoundLabel = latestVerifyRun ? getRunRoundLabel(latestVerifyRun) : ''
+  const verifyRoundLabel = displayedVerifyRun ? getRunRoundLabel(displayedVerifyRun) : ''
   const latestExecutionOptimizationIssues = latestExecutionRun?.issues?.length
     ? latestExecutionRun.issues
     : latestExecutionSourceVerifyRun?.issues ?? []
@@ -529,12 +544,18 @@ export default function TaskWorkspacePage() {
               </div>
               <div className="mb-3 flex flex-wrap gap-2 text-xs text-slate-400">
                 <span className="rounded-full bg-white/[0.06] px-3 py-1">校验模型：{task.verifyModel}</span>
-                {latestVerifyRun ? <span className="rounded-full bg-white/[0.06] px-3 py-1">{formatDateTime(latestVerifyRun.createdAt)}</span> : null}
+                {displayedVerifyRun ? <span className="rounded-full bg-white/[0.06] px-3 py-1">{formatDateTime(displayedVerifyRun.createdAt)}</span> : null}
                 {verifyRoundLabel ? <span className="rounded-full bg-cyan-400/10 px-3 py-1 text-cyan-100">{verifyRoundLabel}</span> : null}
                 {backendVerificationRunning ? <span className="rounded-full bg-cyan-400/10 px-3 py-1 text-cyan-100">模型质检中</span> : null}
                 {backendAutoIterating && latestVerifyFailed ? <span className="rounded-full bg-amber-400/10 px-3 py-1 text-amber-100">质检已结束，正在重写 PE</span> : null}
                 {canManualApprove ? <span className="rounded-full bg-emerald-400/12 px-3 py-1 text-emerald-100">模型校验已通过</span> : null}
+                {showingPreviousVerifyResult ? <span className="rounded-full bg-white/[0.06] px-3 py-1 text-slate-300">先展示最近一次质检</span> : null}
               </div>
+              {showingPreviousVerifyResult ? (
+                <div className="mb-3 rounded-[18px] border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-xs leading-5 text-slate-300">
+                  当前最新产物的质检还没返回，顶部先展示最近一次已完成的质检结果，避免这里只显示空白。
+                </div>
+              ) : null}
               {latestIssues.length ? (
                 <div className="mb-3 rounded-[20px] bg-rose-400/8 px-4 py-3">
                   <div className="mb-2 text-xs font-medium tracking-[0.18em] text-rose-200 uppercase">当前未通过原因</div>
@@ -552,7 +573,7 @@ export default function TaskWorkspacePage() {
                       <ShieldAlert className="mt-0.5 h-4 w-4 text-slate-200" />
                       <div>
                         <div className="text-xs font-medium tracking-[0.18em] text-slate-100 uppercase">本轮必须修正</div>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">这些问题会直接注入下一轮 PE，未解决时本轮结果仍会继续被判失败。</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-400">这些问题会被抽象成下一轮 PE 的补强约束；未解决时，本轮结果仍会继续被判失败。</p>
                       </div>
                     </div>
                     <span className="rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-slate-300">强约束</span>
@@ -577,7 +598,7 @@ export default function TaskWorkspacePage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-white">每一轮模型质检</h2>
-              <p className="mt-1 text-sm text-slate-400">这里单独保留每轮质检结论，方便直接查看每一轮为什么通过、为什么没通过，以及下一轮 PE 的优化依据。</p>
+              <p className="mt-1 text-sm text-slate-400">这里单独保留每轮质检结论，方便直接查看每一轮为什么通过、为什么没通过，以及系统如何据此补强下一轮 PE。</p>
             </div>
             <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs text-slate-300">共 {verificationTimeline.length} 轮质检记录</span>
           </div>
@@ -685,7 +706,7 @@ export default function TaskWorkspacePage() {
                         本轮 PE
                       </div>
                       <pre className="max-h-[340px] overflow-auto whitespace-pre-wrap text-xs leading-6 text-slate-200">
-                        {executionRun.prompt?.trim() || buildExecutionTemplatePreview(task)}
+                        {resolveExecutionPromptForDisplay(task, executionRun.prompt)}
                       </pre>
                     </section>
 

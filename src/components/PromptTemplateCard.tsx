@@ -21,8 +21,8 @@ export function PromptTemplateCard({ task, defaultMode = 'execution' }: PromptTe
 
   const templateText = mode == 'execution' ? executionTemplate : verificationTemplate
   const activeModel = mode == 'execution' ? task.developModel : task.verifyModel
-  const modeLabel = mode == 'execution' ? '执行模板' : '校验模板'
-  const modeHint = mode == 'execution' ? '这里展示系统真实发给执行模型的完整 Prompt。' : '这里展示系统发给校验模型的模板，待校验输出会在运行时注入。'
+  const modeLabel = mode == 'execution' ? '执行 PE 正文' : '校验模板'
+  const modeHint = mode == 'execution' ? '这里展示当前真正会上屏、可直接提交的执行 PE 正文。' : '这里展示系统发给校验模型的模板，待校验输出会在运行时注入。'
 
   async function handleCopy() {
     try {
@@ -39,7 +39,7 @@ export function PromptTemplateCard({ task, defaultMode = 'execution' }: PromptTe
       <section className={`p-5 ${bentoCardClassName}`}>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-white">当前生效模板</h2>
+            <h2 className="text-lg font-semibold text-white">当前生效内容</h2>
             <p className="text-sm text-slate-400">{modeHint}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ export function PromptTemplateCard({ task, defaultMode = 'execution' }: PromptTe
               onClick={() => setMode('execution')}
               className={`rounded-full px-3 py-1.5 text-xs transition ${mode == 'execution' ? 'bg-cyan-400/12 text-cyan-100' : 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.1]'}`}
             >
-              执行模板
+              执行 PE
             </button>
             <button
               type="button"
@@ -72,7 +72,7 @@ export function PromptTemplateCard({ task, defaultMode = 'execution' }: PromptTe
               className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/[0.1]"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? '已复制' : '复制模板'}
+              {copied ? '已复制' : '复制内容'}
             </button>
             <button
               type="button"
@@ -97,7 +97,7 @@ export function PromptTemplateCard({ task, defaultMode = 'execution' }: PromptTe
               <div className="relative p-6">
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
-                    <h3 className="text-xl font-semibold text-white">当前生效模板 · {modeLabel}</h3>
+                    <h3 className="text-xl font-semibold text-white">当前生效内容 · {modeLabel}</h3>
                     <p className="text-sm text-slate-400">当前模型：{activeModel}</p>
                   </div>
                   <button
