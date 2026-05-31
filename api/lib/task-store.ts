@@ -18,8 +18,8 @@ import type {
 const DEFAULT_GEMINI_MODEL = 'gemini-3.1-pro-preview'
 const FIXED_TEST_OUTPUT_MODEL = 'doubao-seed-1-8'
 const AUTO_ITERATION_LIMIT = 8
-const RECENT_VERIFY_HINT_WINDOW = 3
-const MAX_CUMULATIVE_HINTS = 8
+const RECENT_VERIFY_HINT_WINDOW = 2
+const MAX_CUMULATIVE_HINTS = 6
 const processingModelVerifyTasks = new Set<string>()
 const processingExecutionTasks = new Set<string>()
 

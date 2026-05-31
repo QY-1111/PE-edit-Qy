@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, FolderKanban, PauseCircle, Plus, RefreshCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowRight, FolderKanban, Maximize2, PauseCircle, Plus, RefreshCcw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { TaskComposer } from '@/components/TaskComposer'
 import { taskApi } from '@/lib/api'
 import { bentoCardClassName, bentoFieldClassName, bentoInnerCardClassName, bentoShellClassName, getToneClass } from '@/lib/bento-ui'
@@ -29,6 +29,8 @@ export default function Home() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formState, setFormState] = useState<CreateTaskPayload>(defaultTask)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [summaryPreviewOpen, setSummaryPreviewOpen] = useState(false)
+  const [deleteConfirmTask, setDeleteConfirmTask] = useState<TaskItem | null>(null)
   const [pendingActionTaskId, setPendingActionTaskId] = useState<string | null>(null)
   const [pendingActionType, setPendingActionType] = useState<'delete' | 'stop-iteration' | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState('')
@@ -72,6 +74,12 @@ export default function Home() {
     let cancelled = false
     let timer = 0
 
+    if (deleteConfirmTask) {
+      return () => {
+        window.clearTimeout(timer)
+      }
+    }
+
     const scheduleRefresh = () => {
       const hasBusyTask = tasks.some((task) => task.status == 'running' || task.status == 'iterating')
       const hidden = document.visibilityState == 'hidden'
@@ -92,7 +100,7 @@ export default function Home() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [loadTasks, tasks])
+  }, [deleteConfirmTask, loadTasks, tasks])
 
   useEffect(() => {
     if (!tasks.length) {
@@ -108,6 +116,10 @@ export default function Home() {
       return tasks[0].id
     })
   }, [tasks])
+
+  useEffect(() => {
+    setSummaryPreviewOpen(false)
+  }, [selectedTaskId])
 
   const metrics = useMemo(() => getTaskMetrics(tasks), [tasks])
   const focusTask = tasks.find((task) => task.id == selectedTaskId) ?? tasks[0]
@@ -129,17 +141,22 @@ export default function Home() {
   }
 
   async function handleDeleteTask(task: TaskItem) {
-    const confirmed = window.confirm(`确认删除任务“${task.title}”吗？该任务及其历史运行记录会一起删除。`)
+    setDeleteConfirmTask(task)
+  }
 
-    if (!confirmed) {
+  async function confirmDeleteTask() {
+    if (!deleteConfirmTask) {
       return
     }
+
+    const task = deleteConfirmTask
 
     setPendingActionTaskId(task.id)
     setPendingActionType('delete')
 
     try {
       await taskApi.deleteTask(task.id)
+      setDeleteConfirmTask(null)
       if (selectedTaskId == task.id) {
         setSelectedTaskId(null)
       }
@@ -375,18 +392,29 @@ export default function Home() {
             </div>
 
             <section className="grid auto-rows-[minmax(190px,auto)] gap-4 xl:grid-cols-12">
-              <article className={`relative overflow-hidden p-6 xl:col-span-7 ${bentoCardClassName}`}>
+              <article className={`relative overflow-hidden p-6 xl:col-span-7 xl:h-[420px] ${bentoCardClassName}`}>
                 <div className="absolute inset-y-[-25%] left-[-8%] w-24 rotate-[24deg] bg-[linear-gradient(180deg,rgba(255,255,255,0),rgba(103,232,249,0.18),rgba(255,255,255,0))] blur-3xl" />
                 <div className="relative flex h-full flex-col justify-between gap-6">
-                  <div className="space-y-4">
+                  <div className="min-h-0 space-y-4">
                     <div className="space-y-3">
-                      <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-white">
+                      <h2 className="max-w-2xl line-clamp-2 text-3xl font-semibold tracking-tight text-white">
                         {focusTask ? focusTask.title : '请选择一个任务'}
                       </h2>
                       {focusTask ? (
-                        <p className="max-w-2xl whitespace-pre-wrap text-sm leading-7 text-slate-200">
-                          {summaryText || '暂无任务内容。'}
-                        </p>
+                        <div className="group/summary relative max-w-2xl overflow-hidden rounded-[24px] border border-white/[0.04] bg-white/[0.02] px-4 py-4">
+                          <button
+                            type="button"
+                            onClick={() => setSummaryPreviewOpen(true)}
+                            className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-slate-950/72 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 opacity-0 shadow-[0_8px_24px_rgba(2,6,23,0.35)] transition hover:bg-slate-900/90 group-hover/summary:opacity-100"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                            放大查看
+                          </button>
+                          <p className="max-h-[212px] overflow-y-auto overscroll-contain pr-2 whitespace-pre-wrap text-sm leading-7 text-slate-200 [scrollbar-color:rgba(148,163,184,0.35)_transparent] [scrollbar-width:thin]">
+                            {summaryText || '暂无任务内容。'}
+                          </p>
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[linear-gradient(180deg,rgba(6,12,24,0),rgba(6,12,24,0.96))]" />
+                        </div>
                       ) : <p className="max-w-2xl text-sm leading-7 text-slate-400">从左侧选择任务。</p>}
                     </div>
                   </div>
@@ -578,6 +606,73 @@ export default function Home() {
                 {saving ? '创建中...' : '创建任务'}
               </button>
             </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {summaryPreviewOpen && focusTask ? (
+        <div className="fixed inset-0 z-[55] overflow-hidden bg-[rgba(2,6,23,0.72)] px-4 backdrop-blur-xl">
+          <div className="relative flex min-h-screen items-center justify-center py-4">
+            <div className="w-full max-w-4xl overflow-hidden rounded-[32px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(7,12,24,0.98),rgba(4,8,18,0.94))] shadow-[0_32px_100px_rgba(2,6,23,0.55)]">
+              <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-6 py-5">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium tracking-[0.2em] text-slate-500 uppercase">全文查看</div>
+                  <h2 className="mt-3 truncate text-xl font-semibold text-white">{focusTask.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSummaryPreviewOpen(false)}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
+                  aria-label="关闭全文查看"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="max-h-[70vh] overflow-y-auto px-6 py-5 [scrollbar-color:rgba(148,163,184,0.35)_transparent] [scrollbar-width:thin]">
+                <div className={`rounded-[24px] p-5 ${bentoInnerCardClassName}`}>
+                  <p className="whitespace-pre-wrap text-sm leading-7 text-slate-100">{summaryText || '暂无任务内容。'}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteConfirmTask ? (
+        <div className="fixed inset-0 z-[60] overflow-hidden bg-[rgba(2,6,23,0.72)] px-4 backdrop-blur-xl">
+          <div className="relative flex min-h-screen items-center justify-center py-4">
+            <div className="w-full max-w-xl rounded-[32px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(7,12,24,0.98),rgba(4,8,18,0.94))] p-6 shadow-[0_32px_100px_rgba(2,6,23,0.55)]">
+              <div className="text-[11px] font-medium tracking-[0.2em] text-slate-500 uppercase">删除确认</div>
+              <h2 className="mt-3 text-xl font-semibold text-white">确认删除这个任务？</h2>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">
+                {`任务“${deleteConfirmTask.title}”删除后将一并移除历史运行记录。只有点击下方“确认删除”才会真正执行删除。`}
+              </p>
+
+              <div className={`mt-5 rounded-[24px] p-4 ${bentoInnerCardClassName}`}>
+                <div className="text-sm font-medium text-white">{deleteConfirmTask.title}</div>
+                <div className="mt-2 text-xs leading-5 text-slate-400">{deleteConfirmTask.latestSummary || '暂无任务摘要。'}</div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={pendingActionTaskId == deleteConfirmTask.id && pendingActionType == 'delete'}
+                  onClick={() => setDeleteConfirmTask(null)}
+                  className="rounded-[20px] bg-white/[0.06] px-4 py-3 text-sm text-slate-100 transition hover:bg-white/[0.10] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  先不删
+                </button>
+                <button
+                  type="button"
+                  disabled={pendingActionTaskId == deleteConfirmTask.id && pendingActionType == 'delete'}
+                  onClick={() => void confirmDeleteTask()}
+                  className="rounded-[20px] bg-rose-400/90 px-4 py-3 text-sm font-medium text-white transition hover:bg-rose-300 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {pendingActionTaskId == deleteConfirmTask.id && pendingActionType == 'delete' ? '删除中...' : '确认删除'}
+                </button>
               </div>
             </div>
           </div>

@@ -186,85 +186,87 @@ export function TaskComposer({ value, onChange }: TaskComposerProps) {
               <h3 className="text-lg font-semibold text-white">测试数据</h3>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
-          <label className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-slate-300">测试条件说明</span>
-              <button
-                type="button"
-                onClick={() => setExpandedEditor('testConditions')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/[0.1]"
-              >
-                <Expand className="h-3.5 w-3.5" />
-                放大编辑
-              </button>
-            </div>
-            <textarea
-              value={value.testConditions || ''}
-              onChange={(event) => onChange({ testConditions: event.target.value })}
-              className={`${bentoFieldClassName} min-h-[16rem] resize-none`}
-              placeholder="说明测试输入、边界约束、通过标准、特殊场景和验证方式。"
-            />
-          </label>
-
-          <div className={`space-y-4 rounded-[28px] p-4 ${bentoInnerCardClassName}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium text-white">测试图片</div>
-                <div className="mt-1 text-xs text-slate-500">已上传 {uploadedCount} / 6 张</div>
+            <div className="grid gap-4 xl:items-stretch xl:grid-cols-[0.92fr_1.08fr]">
+              <div className={`flex h-full flex-col rounded-[28px] p-4 ${bentoInnerCardClassName}`}>
+                <div className="mb-4 flex min-h-[4.75rem] items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-medium text-white">测试条件说明</div>
+                    <div className="mt-1 text-xs leading-5 text-slate-500">填写输入样例、边界约束、通过标准和特殊场景。</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedEditor('testConditions')}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/[0.1]"
+                  >
+                    <Expand className="h-3.5 w-3.5" />
+                    放大编辑
+                  </button>
+                </div>
+                <textarea
+                  value={value.testConditions || ''}
+                  onChange={(event) => onChange({ testConditions: event.target.value })}
+                  className={`${bentoFieldClassName} min-h-[16rem] flex-1 resize-none`}
+                  placeholder="说明测试输入、边界约束、通过标准、特殊场景和验证方式。"
+                />
               </div>
-              <label
-                htmlFor={uploadInputId}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl bg-white/[0.06] px-4 py-2 text-sm text-slate-100 transition hover:bg-cyan-400/10 hover:text-white"
-              >
-                <Upload className="h-4 w-4 text-cyan-200" />
-                <span>{uploadedCount ? '继续添加' : '上传测试图片'}</span>
-              </label>
-            </div>
-            <input id={uploadInputId} type="file" accept="image/*" multiple className="sr-only" onChange={handleUpload} />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>{uploadedCount ? '可继续补图，超出部分会自动忽略。' : '最多 6 张，图片会自动压缩后保存。'}</span>
-              <span>{uploadMessage || ''}</span>
-            </div>
+              <div className={`flex h-full flex-col rounded-[28px] p-4 ${bentoInnerCardClassName}`}>
+                <div className="mb-4 flex min-h-[4.75rem] flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-medium text-white">测试图片</div>
+                    <div className="mt-1 text-xs text-slate-500">已上传 {uploadedCount} / 6 张</div>
+                  </div>
+                  <label
+                    htmlFor={uploadInputId}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl bg-white/[0.06] px-4 py-2 text-sm text-slate-100 transition hover:bg-cyan-400/10 hover:text-white"
+                  >
+                    <Upload className="h-4 w-4 text-cyan-200" />
+                    <span>{uploadedCount ? '继续添加' : '上传测试图片'}</span>
+                  </label>
+                </div>
+                <input id={uploadInputId} type="file" accept="image/*" multiple className="sr-only" onChange={handleUpload} />
 
-            {uploadedCount ? (
-              <div className="max-h-[30rem] overflow-y-auto pr-1">
-                <div className="grid gap-3 sm:grid-cols-2">
-                {(value.testImages ?? []).map((image, index) => (
-                  <article key={`${index}-${image.slice(0, 32)}`} className="group relative overflow-hidden rounded-[24px] border border-white/[0.05] bg-slate-950/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                    <img src={image} alt={`测试预览 ${index + 1}`} className="aspect-[16/10] w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
-                    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-slate-950/88 via-slate-950/44 to-transparent px-4 py-3">
-                      <span className="rounded-full bg-black/30 px-2.5 py-1 text-[11px] text-slate-100 backdrop-blur-sm">
-                        测试图 #{index + 1}
-                      </span>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>{uploadedCount ? '可继续补图，超出部分会自动忽略。' : '最多 6 张，图片会自动压缩后保存。'}</span>
+                  <span>{uploadMessage || ''}</span>
+                </div>
+
+                {uploadedCount ? (
+                  <div className="max-h-[30rem] overflow-y-auto pr-1">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(value.testImages ?? []).map((image, index) => (
+                        <article key={`${index}-${image.slice(0, 32)}`} className="group relative overflow-hidden rounded-[24px] border border-white/[0.05] bg-slate-950/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                          <img src={image} alt={`测试预览 ${index + 1}`} className="aspect-[16/10] w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
+                          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-slate-950/88 via-slate-950/44 to-transparent px-4 py-3">
+                            <span className="rounded-full bg-black/30 px-2.5 py-1 text-[11px] text-slate-100 backdrop-blur-sm">
+                              测试图 #{index + 1}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index)}
+                            className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/80 text-slate-100 transition hover:bg-rose-500/90"
+                            aria-label={`删除第 ${index + 1} 张测试图`}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </article>
+                      ))}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeImage(index)}
-                      className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/80 text-slate-100 transition hover:bg-rose-500/90"
-                      aria-label={`删除第 ${index + 1} 张测试图`}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </article>
-                ))}
-                </div>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor={uploadInputId}
+                    className="flex min-h-[16rem] flex-1 cursor-pointer flex-col items-center justify-center rounded-[24px] bg-white/[0.04] px-6 py-8 text-center transition hover:bg-cyan-400/6"
+                  >
+                    <div className="rounded-full bg-white/[0.06] p-3">
+                      <Upload className="h-5 w-5 text-cyan-200" />
+                    </div>
+                    <div className="mt-4 text-sm font-medium text-white">上传测试图片</div>
+                    <div className="mt-1 text-xs leading-5 text-slate-500">最多 6 张</div>
+                  </label>
+                )}
               </div>
-            ) : (
-              <label
-                htmlFor={uploadInputId}
-                className="flex min-h-[16rem] cursor-pointer flex-col items-center justify-center rounded-[24px] bg-white/[0.04] px-6 py-8 text-center transition hover:bg-cyan-400/6"
-              >
-                <div className="rounded-full bg-white/[0.06] p-3">
-                  <Upload className="h-5 w-5 text-cyan-200" />
-                </div>
-                <div className="mt-4 text-sm font-medium text-white">上传测试图片</div>
-                <div className="mt-1 text-xs leading-5 text-slate-500">最多 6 张</div>
-              </label>
-            )}
-
-          </div>
             </div>
           </section>
         </div>
